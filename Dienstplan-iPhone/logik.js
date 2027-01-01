@@ -1,8 +1,0 @@
-const min=s=>{const m=/^(\d{1,2})[:.](\d\d)$/.exec(s||'');return m&&+m[1]<25&&+m[2]<60?+m[1]*60+ +m[2]:null};
-function dauer(z){if(!z)return 0;const a=min(z.von),b=min(z.bis);if(a==null||b==null)return 0;return Math.max(0,(b-a+1440)%1440-(+z.pause||0))}
-const stunden=d=>d?.status==='krank'||d?.status==='urlaub'?Math.round((+d.gut||0)*60):d?.status==='frei'?0:dauer(d?.ist);
-const hm=m=>(m<0?'−':'')+Math.floor(Math.abs(m)/60)+':'+String(Math.abs(m)%60).padStart(2,'0')+' h';
-function bilanz(days,monat,soll){const je={};for(const[k,d]of Object.entries(days)){const m=stunden(d);if(m)je[k.slice(0,7)]=(je[k.slice(0,7)]||0)+m}
-const ist=je[monat]||0,gesamt=Object.values(je).reduce((a,b)=>a+b,0),s=(+soll||0)*60;
-return{ist,gesamt,diff:s?ist-s:null,saldo:s?gesamt-s*Object.keys(je).length:null}}
-if(typeof module!=='undefined')module.exports={dauer,stunden,hm,bilanz};
