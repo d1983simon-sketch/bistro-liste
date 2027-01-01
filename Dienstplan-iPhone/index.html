@@ -1,0 +1,101 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><title>Mein Dienstplan</title>
+<style>
+:root{--bg:#e9eef3;--f:#fff;--t:#14263d;--l:#c5d0dc;--a:#0b6e78;--at:#fff;--g:#52647a}
+[data-t=dunkel]{--bg:#0f1b2b;--f:#18283d;--t:#eaf1f8;--l:#31445e;--a:#5cc8cf;--at:#062428;--g:#9fb1c7;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:18px "Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:20px}header,.z{display:flex;gap:10px;flex-wrap:wrap;align-items:center}header h1{margin:0 auto 0 0;font-size:34px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--f);border:1px solid var(--l);border-radius:8px;padding:9px 13px}
+button{cursor:pointer;font-weight:600}button.p{background:var(--a);color:var(--at);border-color:var(--a)}:focus-visible{outline:3px solid var(--a)}
+.sum{display:flex;gap:36px;flex-wrap:wrap;margin:18px 0}.sum b{display:block;font-size:32px;font-variant-numeric:tabular-nums}.sum span{color:var(--g)}
+.kal{display:grid;grid-template-columns:repeat(7,1fr) 90px;gap:4px}.kal>i{font-style:normal;color:var(--g);padding:4px}
+.kal button{min-height:104px;text-align:left;vertical-align:top;display:flex;flex-direction:column;padding:7px;font-weight:400;font-size:15px}
+.kal button.heute{border:3px solid var(--a)}.kal b{font-size:20px}.kal .w{align-self:center;font-weight:700}
+.bar{margin-top:auto;height:6px;background:var(--l);position:relative;display:block}.bar u{position:absolute;height:6px;background:var(--a)}
+.frei{opacity:.65}.krank{box-shadow:inset 5px 0 #c4462f}.urlaub{box-shadow:inset 5px 0 #d89a16}
+dialog{background:var(--bg);color:var(--t);border:1px solid var(--l);border-radius:12px;width:min(760px,95vw);padding:22px}dialog::backdrop{background:#0008}
+label{display:block;margin:8px 0}h2{margin-top:0}textarea{width:100%}table{border-collapse:collapse;width:100%}td{padding:2px}td input,td select{width:100%;padding:5px;font-size:15px}
+img{max-width:100%;max-height:340px;display:block;margin:8px 0}#msg{color:#c4462f;font-weight:700}
+@media(max-width:700px){.kal{grid-template-columns:repeat(7,1fr);font-size:12px}.kal .w,.kal>i:nth-child(8){display:none}.kal button{min-height:70px;font-size:11px;padding:3px}}
+@media(max-width:700px){main{padding:calc(8px + env(safe-area-inset-top)) 6px calc(16px + env(safe-area-inset-bottom))}
+header h1{flex:1 0 100%;font-size:28px}header #titel{flex:1;text-align:center}header button{min-height:44px}#heute,#imp{flex:1 0 40%}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:8px}.sum>div{background:var(--f);border-radius:12px;padding:10px;font-size:14px}.sum b{font-size:24px}
+.kal{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.kal button{overflow-wrap:anywhere;border-radius:8px}.kal b{font-size:16px}
+.kal .w{display:block;grid-column:1/-1;justify-self:end;font-size:14px;padding:2px 4px 8px}.kal .w::before{content:"Woche: "}
+dialog{padding:14px}input,select,td input,td select{font-size:16px;min-width:0;max-width:100%}fieldset{min-width:0}
+tr{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--l);padding:6px 0}}
+</style>
+<main><header><h1>Mein Dienstplan</h1><button id="zur" aria-label="Voriger Monat">‹</button><b id="titel"></b><button id="vor" aria-label="Nächster Monat">›</button>
+<button class="p" id="heute">Heute eintragen</button><button id="imp">Foto importieren</button><button id="ein">Einstellungen</button></header>
+<p id="msg"></p><div class="sum" id="sum"></div><div class="kal" id="kal"></div></main><dialog id="d"></dialog>
+<script src="sync.js"></script>
+<script src="logik.js"></script>
+<script>
+const $=s=>document.querySelector(s),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let D,M=new Date();M.setDate(1);
+async function post(u,o){const r=await fetch(u,{method:'POST',headers:{'X-App':'dienstplan'},body:JSON.stringify(o)}),j=await r.json();if(!r.ok)throw Error(j.fehler||r.status);return j}
+async function sichern(){try{await post('/daten',D);$('#msg').textContent=''}catch(e){$('#msg').textContent='Nicht gespeichert: '+e.message+' – läuft die App noch? Neu starten.'}zeige()}
+const text=z=>z&&z.von&&z.bis?z.von+'–'+z.bis:'';
+function zeige(){document.documentElement.dataset.t=D.settings.theme||'hell';
+const mon=iso(M).slice(0,7);$('#titel').textContent=M.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+const b=bilanz(D.days,mon,D.settings.soll);
+$('#sum').innerHTML=[['Gesamt gearbeitet im Monat',b.ist],['Über-/Minusstunden Monat',b.diff],['Alle Monate zusammen',b.gesamt],['Saldo aller Monate',b.saldo]].map(([n,v])=>`<div><span>${n}</span><b>${v==null?'Soll fehlt':(n[0]!='G'&&n[0]!='A'&&v>0?'+':'')+hm(v)}</b></div>`).join('');
+let h=['Mo','Di','Mi','Do','Fr','Sa','So','Woche'].map(x=>`<i>${x}</i>`).join('');
+const t=new Date(M);t.setDate(1-(M.getDay()+6)%7);
+do{let w=0;for(let i=0;i<7;i++){const k=iso(t),d=D.days[k]||{},m=stunden(d);w+=m;
+ if(t.getMonth()!==M.getMonth())h+='<span></span>';else{const z=text(d.ist)?d.ist:d.plan,a=z&&min(z.von),da=dauer(z);
+ const st=d.status&&d.status!=='arbeit'?d.status[0].toUpperCase()+d.status.slice(1):'';
+ h+=`<button data-k="${k}" class="${d.status||''} ${k===iso(new Date())?'heute':''}"><b>${t.getDate()}</b>${st?`<span>${st}</span>`:text(d.ist)?`<span>${esc(text(d.ist))}</span>`:text(d.plan)?`<span>Plan ${esc(text(d.plan))}</span>`:''}${m?`<strong>${hm(m)}</strong>`:''}${!st&&a!=null&&da?`<span class="bar"><u style="left:${a/14.4}%;width:${Math.min(100-a/14.4,da/14.4)}%"></u></span>`:''}</button>`}
+ t.setDate(t.getDate()+1)}h+=`<span class="w">${hm(w)}</span>`}while(t.getMonth()===M.getMonth());
+$('#kal').innerHTML=h}
+function dlg(h){$('#d').innerHTML=h;if(!$('#d').open)$('#d').showModal()}
+const zeit=(p,z,n)=>`<fieldset><legend>${n}</legend><div class="z">Von <input type="time" id="${p}v" value="${esc(z?.von)}">Bis <input type="time" id="${p}b" value="${esc(z?.bis)}">Pause (Min.) <input type="number" id="${p}p" min="0" style="width:100px" value="${esc(z?.pause||0)}"></div></fieldset>`;
+const lies=p=>({von:$('#'+p+'v').value,bis:$('#'+p+'b').value,pause:+$('#'+p+'p').value||0});
+const opt=(s,l=['arbeit','frei','krank','urlaub'])=>l.map(o=>`<option ${o===s?'selected':''}>${o}</option>`).join('');
+function tag(k){const d=D.days[k]||{};
+dlg(`<h2>${new Date(k+'T12:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h2>
+<label>Art des Tages <select id="s">${opt(d.status||'arbeit')}</select></label>${zeit('i',d.ist,'Tatsächlich gearbeitet')}${zeit('p',d.plan,'Laut Dienstplan')}
+<label>Angerechnete Stunden bei Krank/Urlaub <input type="number" id="g" step="0.25" min="0" value="${esc(d.gut??dauer(d.plan)/60)}"></label>
+<p><b id="e"></b></p><div class="z"><button class="p" id="ok">Speichern</button><button id="x">Abbrechen</button><button id="weg">Tag leeren</button></div>`);
+const neu=()=>({status:$('#s').value,ist:lies('i'),plan:lies('p'),gut:+$('#g').value||0});
+const r=()=>$('#e').textContent='Gezählt: '+hm(stunden(neu()));$('#d').oninput=r;r();
+$('#ok').onclick=()=>{D.days[k]=neu();$('#d').close();sichern()};
+$('#weg').onclick=()=>{if(confirm('Alle Einträge dieses Tages löschen?')){delete D.days[k];$('#d').close();sichern()}};
+$('#x').onclick=()=>$('#d').close()}
+function foto(){let bild,typ;
+dlg(`<h2>Dienstplan importieren</h2><label>Foto aus WhatsApp (erst auf dem Laptop speichern) <input type="file" id="f" accept="image/jpeg,image/png,image/webp"></label><img id="v" alt="" hidden>
+<label>Dein Name, wie er im Plan steht <input id="n" value="${esc(D.settings.name)}"></label>
+<div class="z"><button class="p" id="ki">Automatisch erkennen</button><button id="neu">Zeile hinzufügen</button></div><p id="st"></p>
+<table id="tb"></table><div class="z"><button class="p" id="ok">Geprüft – in den Plan übernehmen</button><button id="x">Schließen</button></div>`);
+$('#d').oninput=null;
+const zeile=(e={})=>{const r=$('#tb').insertRow();r.innerHTML=`<td><input type="date" value="${esc(e.datum)}"></td><td></td><td><input type="time" value="${esc(e.von)}"></td><td><input type="time" value="${esc(e.bis)}"></td><td><input type="number" min="0" title="Pause in Minuten" value="${esc(e.pause||0)}"></td><td><select>${opt(e.status||'arbeit')}</select></td>`;
+ const dat=r.querySelector('input'),wt=()=>r.cells[1].textContent=dat.value?new Date(dat.value+'T12:00').toLocaleDateString('de-DE',{weekday:'short'}):'';dat.onchange=wt;wt()};
+$('#f').onchange=()=>{const f=$('#f').files[0];if(!f)return;const r=new FileReader();r.onload=()=>{$('#v').src=r.result;$('#v').hidden=false;typ=f.type;bild=r.result.split(',')[1]};r.readAsDataURL(f)};
+$('#neu').onclick=()=>zeile();
+$('#ki').onclick=async()=>{const s=$('#st');D.settings.name=$('#n').value;
+ if(!bild)return s.textContent='Bitte zuerst ein Foto wählen.';
+ if(!D.settings.key)return s.textContent='Für die Erkennung fehlt der API-Schlüssel (Einstellungen). Du kannst die Zeilen auch selbst eintragen.';
+ if(!confirm('Das Foto wird zur Erkennung an Anthropic gesendet. Fortfahren?'))return;
+ s.textContent='Erkenne …';$('#ki').disabled=true;
+ try{const l=await post('/erkennen',{bild,typ,name:D.settings.name,monat:iso(M).slice(0,7),key:D.settings.key});$('#tb').innerHTML='';l.forEach(zeile);s.textContent=l.length?'Bitte jede Zeile mit dem Foto vergleichen.':'Nichts erkannt. Name und Foto prüfen.'}catch(e){s.textContent='Erkennung fehlgeschlagen: '+e.message}$('#ki').disabled=false};
+$('#ok').onclick=()=>{let n=0;for(const r of $('#tb').rows){const[dt,v,b,p,s]=[...r.querySelectorAll('input,select')].map(x=>x.value);if(!dt)continue;
+ const d=D.days[dt]||{};d.plan={von:v,bis:b,pause:+p||0};d.status=s;if(s==='krank'||s==='urlaub')d.gut??=dauer(d.plan)/60;D.days[dt]=d;n++;M=new Date(dt.slice(0,7)+'-01T12:00')}
+ if(!n)return $('#st').textContent='Keine Zeile mit Datum vorhanden.';$('#d').close();sichern()};
+$('#x').onclick=()=>$('#d').close()}
+function einst(){const s=D.settings;
+dlg(`<h2>Einstellungen</h2><label>Monatliches Soll (Stunden) <input type="number" id="so" min="0" value="${esc(s.soll)}"></label>
+<label>Aussehen <select id="th">${opt(s.theme||'hell',['hell','dunkel'])}</select></label>
+<label>Anthropic-API-Schlüssel für die Fotoerkennung (kostenpflichtig, optional) <input type="password" id="k" value="${esc(s.key)}"></label>
+<div class="z"><button id="bk">Daten sichern</button><label>Sicherung wiederherstellen <input type="file" id="rs" accept=".json"></label></div>
+<div class="z"><button class="p" id="ok">Speichern</button><button id="x">Abbrechen</button><button id="aus">App beenden</button></div>`);
+$('#d').oninput=null;
+$('#ok').onclick=()=>{Object.assign(s,{soll:+$('#so').value||0,theme:$('#th').value,key:$('#k').value.trim()});$('#d').close();sichern()};
+$('#bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({days:D.days,settings:{...s,key:undefined}})],{type:'application/json'}));a.download='dienstplan-sicherung-'+iso(new Date())+'.json';a.click()};
+$('#rs').onchange=async()=>{try{const n=JSON.parse(await $('#rs').files[0].text());if(!n.days||!n.settings)throw 0;if(!confirm('Alle jetzigen Einträge durch die Sicherung ersetzen?'))return;n.settings.key=s.key;D=n;$('#d').close();sichern()}catch{alert('Das ist keine gültige Dienstplan-Sicherung.')}};
+$('#aus').onclick=async()=>{await post('/ende',{});document.body.textContent='Beendet. Du kannst das Fenster schließen.'};
+$('#x').onclick=()=>$('#d').close()}
+$('#zur').onclick=()=>{M.setMonth(M.getMonth()-1);zeige()};$('#vor').onclick=()=>{M.setMonth(M.getMonth()+1);zeige()};
+$('#heute').onclick=()=>{M=new Date();M.setDate(1);zeige();tag(iso(new Date()))};$('#imp').onclick=foto;$('#ein').onclick=einst;
+$('#kal').onclick=e=>{const b=e.target.closest('[data-k]');if(b)tag(b.dataset.k)};
+fetch('/daten').then(async r=>{const j=await r.json();if(!r.ok)throw Error(j.fehler);D=j;zeige()}).catch(e=>$('#msg').textContent=e.message);
+</script>
