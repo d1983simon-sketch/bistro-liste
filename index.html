@@ -39,7 +39,7 @@ const text=z=>z&&z.von&&z.bis?z.von+'–'+z.bis:'';
 function zeige(){document.documentElement.dataset.t=D.settings.theme||'hell';
 const mon=iso(M).slice(0,7);$('#titel').textContent=M.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
 const b=bilanz(D.days,mon,D.settings.soll);
-$('#sum').innerHTML=[['Gesamt gearbeitet im Monat',b.ist],['Über-/Minusstunden Monat',b.diff],['Alle Monate zusammen',b.gesamt],['Saldo aller Monate',b.saldo]].map(([n,v])=>`<div><span>${n}</span><b>${v==null?'Soll fehlt':(n[0]!='G'&&n[0]!='A'&&v>0?'+':'')+hm(v)}</b></div>`).join('');
+$('#sum').innerHTML=`<div><span>Gesamt gearbeitet im Monat</span><b>${hm(b.ist)}</b></div>`;
 let h=['Mo','Di','Mi','Do','Fr','Sa','So','Woche'].map(x=>`<i>${x}</i>`).join('');
 const t=new Date(M);t.setDate(1-(M.getDay()+6)%7);
 do{let w=0;for(let i=0;i<7;i++){const k=iso(t),d=D.days[k]||{},m=stunden(d);w+=m;
